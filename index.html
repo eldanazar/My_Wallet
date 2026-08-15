@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Кошелёк</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Кошелёк">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --card2: #21252e;
+    --text: #f2f3f5;
+    --muted: #8a8f9a;
+    --accent: #4fd1a5;
+    --danger: #ff6b6b;
+    --border: #2a2e38;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, sans-serif;
+    overscroll-behavior-y: contain;
+  }
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; width: 100%; padding: 16px; flex: 1; display: flex; flex-direction: column; }
+
+  .balance-card {
+    background: linear-gradient(160deg, var(--card2), var(--card));
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 20px;
+    text-align: center;
+    margin-top: 12px;
+  }
+  .balance-label { color: var(--muted); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+  .balance-value { font-size: 48px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; word-break: break-all; }
+  .balance-value.negative { color: var(--danger); }
+  .set-balance-btn {
+    margin-top: 14px; background: none; border: 1px solid var(--border);
+    color: var(--muted); padding: 8px 14px; border-radius: 999px; font-size: 13px;
+  }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px; margin-top: 16px;
+  }
+  .row { display: flex; gap: 10px; }
+  input[type="number"], input[type="text"] {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-size: 20px; padding: 14px; border-radius: 12px;
+    min-width: 0;
+  }
+  input::placeholder { color: var(--muted); }
+  button {
+    font-family: inherit; font-size: 16px; font-weight: 600;
+    border: none; border-radius: 12px; cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+  }
+  .btn-primary {
+    background: var(--accent); color: #063; padding: 14px 20px;
+    white-space: nowrap;
+  }
+  .btn-primary:active { opacity: .8; }
+  .quick-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .quick-btn {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 500;
+  }
+
+  .history-title { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin: 22px 4px 8px; }
+  .history-list { list-style: none; margin: 0; padding: 0; }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 8px;
+  }
+  .hi-left { display: flex; flex-direction: column; }
+  .hi-amount { font-size: 17px; font-weight: 600; color: var(--danger); }
+  .hi-amount.income { color: var(--accent); }
+  .hi-date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hi-del { background: none; color: var(--muted); font-size: 20px; padding: 4px 8px; }
+
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; font-size: 14px; }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 10; visibility: hidden; opacity: 0; transition: opacity .15s;
+  }
+  .modal-overlay.open { visibility: visible; opacity: 1; }
+  .modal {
+    background: var(--card2); border-radius: 20px 20px 0 0;
+    width: 100%; max-width: 480px; padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+    transform: translateY(20px); transition: transform .15s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal h3 { margin: 0 0 14px; font-size: 17px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .btn-secondary {
+    flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    padding: 14px; text-align: center;
+  }
+  .btn-full { flex: 1; }
+
+  .footer-note { text-align: center; color: var(--muted); font-size: 12px; margin: 20px 0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="balance-card">
+    <div class="balance-label">Остаток в кошельке</div>
+    <div class="balance-value" id="balanceValue">0</div>
+    <button class="set-balance-btn" id="editBalanceBtn">Изменить остаток</button>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <input type="number" id="amountInput" inputmode="decimal" placeholder="Сумма траты" autocomplete="off">
+      <button class="btn-primary" id="addExpenseBtn">Списать</button>
+    </div>
+    <div class="quick-row" id="quickRow"></div>
+  </div>
+
+  <div class="history-title">История</div>
+  <ul class="history-list" id="historyList"></ul>
+  <div class="empty" id="emptyState" style="display:none;">Пока нет операций</div>
+
+  <div class="footer-note">Все данные хранятся только на этом устройстве</div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalTitle">Установить остаток</h3>
+    <input type="number" id="modalInput" inputmode="decimal" placeholder="Сумма" autocomplete="off">
+    <div class="modal-actions">
+      <button class="btn-secondary" id="modalCancel">Отмена</button>
+      <button class="btn-primary btn-full" id="modalConfirm">Готово</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'cashWallet.v1';
+  const QUICK_AMOUNTS = [50, 100, 200, 500, 1000];
+
+  let state = loadState();
+
+  const balanceValueEl = document.getElementById('balanceValue');
+  const amountInput = document.getElementById('amountInput');
+  const addExpenseBtn = document.getElementById('addExpenseBtn');
+  const historyList = document.getElementById('historyList');
+  const emptyState = document.getElementById('emptyState');
+  const editBalanceBtn = document.getElementById('editBalanceBtn');
+  const quickRow = document.getElementById('quickRow');
+
+  const modalOverlay = document.getElementById('modalOverlay');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalInput = document.getElementById('modalInput');
+  const modalCancel = document.getElementById('modalCancel');
+  const modalConfirm = document.getElementById('modalConfirm');
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.balance === 'number' && Array.isArray(parsed.history)) {
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return { balance: null, history: [] };
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function formatMoney(n) {
+    const rounded = Math.round(n * 100) / 100;
+    return rounded.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+  }
+
+  function formatDate(ts) {
+    const d = new Date(ts);
+    return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function render() {
+    if (state.balance === null) {
+      balanceValueEl.textContent = '—';
+      balanceValueEl.classList.remove('negative');
+    } else {
+      balanceValueEl.textContent = formatMoney(state.balance);
+      balanceValueEl.classList.toggle('negative', state.balance < 0);
+    }
+
+    historyList.innerHTML = '';
+    if (state.history.length === 0) {
+      emptyState.style.display = 'block';
+    } else {
+      emptyState.style.display = 'none';
+      const sorted = [...state.history].sort((a, b) => b.ts - a.ts);
+      for (const item of sorted) {
+        const li = document.createElement('li');
+        li.className = 'history-item';
+        const isIncome = item.type === 'set';
+        li.innerHTML = `
+          <div class="hi-left">
+            <div class="hi-amount ${isIncome ? 'income' : ''}">${isIncome ? 'Остаток установлен: ' + formatMoney(item.amount) : '−' + formatMoney(item.amount)}</div>
+            <div class="hi-date">${formatDate(item.ts)}</div>
+          </div>
+          <button class="hi-del" data-id="${item.id}" aria-label="Удалить">✕</button>
+        `;
+        historyList.appendChild(li);
+      }
+    }
+  }
+
+  function addExpense(amount) {
+    if (!amount || amount <= 0) return;
+    if (state.balance === null) state.balance = 0;
+    state.balance -= amount;
+    state.history.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), type: 'expense', amount, ts: Date.now() });
+    saveState();
+    render();
+  }
+
+  function setBalance(amount) {
+    state.balance = amount;
+    state.history.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), type: 'set', amount, ts: Date.now() });
+    saveState();
+    render();
+  }
+
+  function deleteEntry(id) {
+    const idx = state.history.findIndex(h => h.id === id);
+    if (idx === -1) return;
+    const item = state.history[idx];
+    // revert its effect on balance
+    if (item.type === 'expense') {
+      state.balance += item.amount;
+    }
+    state.history.splice(idx, 1);
+    saveState();
+    render();
+  }
+
+  addExpenseBtn.addEventListener('click', () => {
+    const val = parseFloat(amountInput.value);
+    if (!isNaN(val) && val > 0) {
+      addExpense(val);
+      amountInput.value = '';
+      amountInput.blur();
+    } else {
+      amountInput.focus();
+    }
+  });
+
+  amountInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addExpenseBtn.click();
+  });
+
+  quickRow.innerHTML = QUICK_AMOUNTS.map(a => `<button class="quick-btn" data-amt="${a}">−${a}</button>`).join('');
+  quickRow.addEventListener('click', (e) => {
+    const btn = e.target.closest('.quick-btn');
+    if (!btn) return;
+    addExpense(parseFloat(btn.dataset.amt));
+  });
+
+  historyList.addEventListener('click', (e) => {
+    const btn = e.target.closest('.hi-del');
+    if (!btn) return;
+    deleteEntry(btn.dataset.id);
+  });
+
+  function openModal() {
+    modalInput.value = state.balance !== null ? state.balance : '';
+    modalOverlay.classList.add('open');
+    setTimeout(() => modalInput.focus(), 50);
+  }
+  function closeModal() {
+    modalOverlay.classList.remove('open');
+  }
+
+  editBalanceBtn.addEventListener('click', openModal);
+  modalCancel.addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) closeModal();
+  });
+  modalConfirm.addEventListener('click', () => {
+    const val = parseFloat(modalInput.value);
+    if (!isNaN(val)) {
+      setBalance(val);
+      closeModal();
+    } else {
+      modalInput.focus();
+    }
+  });
+  modalInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') modalConfirm.click();
+  });
+
+  render();
+
+  if (state.balance === null) {
+    setTimeout(openModal, 200);
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
